@@ -1,0 +1,40 @@
+# weights and features
+*.pt
+*.pth
+*.ckpt
+*.npy
+*.npz
+*.h5
+predictions/
+features/
+models/
+# training artifacts (created at run time)
+work/
+
+# third-party large files / data caches
+third_party/
+*.gaf
+*.gaf.gz
+*.obo
+*.pkl
+*.tar.gz
+
+# environments and editors
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+.DS_Store
+.vscode/
+.idea/
+
+# private content
+.claude/
+*.log
+
+# local environments, evaluation output and credentials
+.venv/
+venv/
+eval/
+.env
+.env.*
+!.env.example
