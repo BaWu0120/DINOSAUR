@@ -1,0 +1,31 @@
+# DINOSAUR — Python dependencies
+# Derived from the actual imports in src/ and configs/ (Python 3.10; single NVIDIA GPU).
+# ">=" = minimum tested; the versions in parentheses were used for the paper.
+
+# --- core (>= : minimum tested; versions in parentheses were used for the paper) ---
+torch>=2.1                # (2.1.0+cu121)
+numpy>=1.26,<2            # (1.26.4; NumPy 2 not validated)
+scipy>=1.11               # (1.11.4)
+pandas>=2.1               # (2.1.4)
+scikit-learn>=1.3         # (1.3.2)
+tqdm>=4.66                # (4.66.1)
+transformers==4.36.0      # ERNIE-RNA feature extraction
+einops>=0.7               # transformer/model utilities
+
+# --- biological sequence / ontology handling ---
+biopython>=1.82           # module name: Bio        (1.82)
+obonet>=1.0               # OBO parsing (GO)        (1.0.0)
+networkx>=3.0             # GO DAG traversal        (3.0)
+
+# --- multilabel stratified splitting ---
+iterative-stratification>=0.1.6   # module name: iterstrat  (0.1.6)
+
+# --- External Python/model packages and tools (install separately; see README) ---
+#   rinalmo (RiNALMo), RNA-FM `fm` (optional baseline), cafaeval (evaluation CLI)
+#   BLAST+ (blastn/makeblastdb), ViennaRNA (RNAfold; optional structure ablation)
+#   RiNALMo may require a compatible flash-attn build for the selected CUDA/PyTorch stack.
+
+# --- external command-line tools (not Python packages) ---
+#   BLAST+      (blastn)   — homology branch + BLAST-kNN baseline
+#   cafaeval               — Fw / Fmax evaluation against GO release 2025-06-01
+#   ViennaRNA   (RNAfold)  — only for the optional secondary-structure ablation
