@@ -4,14 +4,14 @@ DINOSAUR predicts Gene Ontology (GO) functions of non-coding RNAs. This benchmar
 
 ## Run the paper benchmark on CPU
 
-Use Python 3.12 and a fresh environment. The benchmark needs two external files. Keep both ZIP archives intact in a directory named `assets` next to this README.
+Use Python 3.12 and a fresh environment. Download both files individually from [Figshare (DOI 10.6084/m9.figshare.35494450)](https://doi.org/10.6084/m9.figshare.35494450). Keep both ZIP archives intact in a directory named `assets` next to this README.
 
 | File | Size | Contents |
 |---|---:|---|
 | `models.zip` | 1.40 GB | Five trained SPPNet checkpoints for each of BP, CC and MF |
 | `benchmark.zip` | 118 MB | Pooled features for 422 RNAs in each aspect, BLAST-kNN scores, sequence identities and GO release 2025-06-01 |
 
-The local distribution includes both assets. For a source-only checkout, obtain the matching archives from the authors. The script verifies SHA-256 digests before loading model weights. No GPU, backbone downloads, BLAST installation or training data preparation is required.
+The script verifies SHA-256 digests before loading model weights. No GPU, backbone downloads, BLAST installation or training data preparation is required.
 
 ### Windows PowerShell
 
