@@ -4,7 +4,7 @@ Use a separate Linux environment for extraction. The CPU benchmark uses differen
 
 ## Setup
 
-Run from the repository root. Install a matching CUDA toolkit for building FlashAttention if a compatible wheel is unavailable.
+Run from the repository root. If python3.11 is not on PATH, use its absolute path when creating the environment. Install a matching CUDA toolkit for building FlashAttention if a compatible wheel is unavailable.
 
 ```bash
 python3.11 -m venv .venv-extract
@@ -38,6 +38,12 @@ python src/extract_rinalmo_spp_head.py data/test/233.fasta work/features/MFO --b
 All three scripts produce one pooled float32 vector per RNA. For MF the original pipeline stored per-base embeddings and pooled inside the model. Use the exported vector directly with SPPNet. Do not pool twice.
 
 The original audit sampled 24 records per aspect including training records. The largest observed absolute changes in five-fold mean DNN scores relative to historical inputs were approximately 0.000357 (BP), 0.0000021 (CC) and 0.000396 (MF). Some BP and MF scores crossed thresholds. These observations do not bound the error on the complete dataset. For the published scores use the archived benchmark inputs. The scripts/reproduce.sh workflow now defers DNN parent propagation until evaluation of fused scores. That workflow also needs BLAST databases and checkpoints and has not been validated end to end.
+
+## Validation scope
+
+On a Linux GPU host, a clean Python 3.11 environment downloaded both backbones into empty caches and verified their hashes. CC ran without a custom PYTHONPATH. All 72 pooled vectors (24 per aspect) matched the previous extraction audit exactly. Five-fold mean DNN scores also matched the previous audit with all 15 checkpoints. The comparison to historical experiment inputs above is a separate test.
+
+The extraction environment covers feature generation and comparison only. The development prediction workflow also needs the relevant packages in requirements.txt, GO data, BLAST+, databases and checkpoints. Evaluation requires CAFA-evaluator. See [workflow status](legacy-preview.md).
 
 ## Regression check
 

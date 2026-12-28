@@ -16,9 +16,9 @@ and then final = dnn*(1-w)+align*w, i.e. w_max=0.94/0.95 → for high-homology s
 approaches 100% with no floor on the DNN score → aspects such as MFO lose performance. The original sets
 a DNN weight floor a>0 and calibrates it per aspect.
 
-No second parent propagation needed: DNN scores are already globally propagated inside predict.py (TPR-consistent),
-and kNN scores come from TPR-consistent annotation voting, so a linear combination (weights independent of the term)
-keeps parent>=child.
+The paper workflow fuses five-fold mean DNN scores with BLAST-kNN scores.
+DNN scores do not undergo parent propagation before fusion. CAFA-evaluator
+applies max propagation to the fused predictions during evaluation.
 
 Usage:
     python fuse_interlabelgo.py <pred_dir>                     # seqid dynamic (original constants)

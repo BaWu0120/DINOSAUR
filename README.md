@@ -49,7 +49,7 @@ The program writes `work/benchmark/summary.tsv`, the fused scores before evaluat
 2. Keep DNN scores above 0.001 and up to 500 terms per RNA. Fuse with the archived BLAST-kNN scores using DNN weights of 0.55 for BP and 0.50 for CC and MF. Apply the same score cutoff and top-500 limit after fusion.
 3. Use CAFA-evaluator 1.3.0 with max propagation after fusion, CAFA normalization and the fixed ncRNA training weights in `src/IA.txt`. Maximize unweighted and IA-weighted F independently over thresholds 0.01 through 0.99 in increments of 0.01. Expected values are used only for the final check.
 
-The run computes model predictions, fusion and evaluation. Language-model feature extraction and BLAST-kNN searches are cached. This benchmark covers the final method on the paper dataset. Training, new FASTA files, baseline comparisons and bootstrap uncertainty are outside this verification. The earlier [source preview](docs/legacy-preview.md) documents development workflows.
+The run computes model predictions, fusion and evaluation. Language-model feature extraction and BLAST-kNN searches are cached. This benchmark covers the final method on the paper dataset. Training, new FASTA files, baseline comparisons and bootstrap uncertainty are outside this verification. See the [workflow status](docs/legacy-preview.md) for training prerequisites and the historical preview.
 
 ## Extract features from FASTA
 
@@ -57,4 +57,4 @@ See [the extraction guide](docs/extraction.md) for the separate GPU environment,
 
 ## Data and licensing
 
-See [data provenance](data/README.md) and [code license](LICENSE). Third-party data retain their respective terms. Please contact Xiaohang Xue, Chengxin Zhang lab, SIAT, CAS for the matching archives.
+See [data provenance](data/README.md) and [code license](LICENSE). Third-party data retain their respective terms. The [Figshare deposit](https://doi.org/10.6084/m9.figshare.35494450) contains the model checkpoints and cached test inputs. The training corpus for transfer learning is separate.

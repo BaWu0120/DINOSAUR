@@ -6,7 +6,7 @@ Only difference from extract_rinalmo_spp.py (uniform chunking): over-length sequ
 2026-09-10 optimization: cross-sequence batching (previously one forward per sequence, ~1.7 seq/s).
 batch_tokenize pads to the longest sequence in the batch, hooks capture (B, L+1, C), then per-sequence slicing + SPP.
 OOM halves the batch and retries automatically. Resumable: existing {id}.npy files are skipped.
-Output: database/rinalmo_spp_head/{seq_id}.npy, (26880,) float32
+Output: <outdir>/{seq_id}.npy (MFO default: database/rinalmo_embeddings), (26880,) float32
 """
 import sys, os, math, argparse
 from os.path import join

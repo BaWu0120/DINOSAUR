@@ -14,10 +14,10 @@ DATA_TEST      = DATA / "test"           # 233.fasta / 233.tsv        (shipped)
 SRC            = ROOT / "src"
 WORK           = Path(os.environ.get("DINOSAUR_WORK", ROOT / "work")).resolve()
 MODELS         = WORK / "models"         # checkpoints and training artifacts
-THIRD_PARTY    = ROOT / "third_party"    # go.obo / IA / backbone weights (scripts/download_*)
+THIRD_PARTY    = ROOT / "third_party"    # go.obo and external corpora. See docs/extraction.md for caches.
 
-# --- transfer-learning corpora (downloaded from HuggingFace, not in git) -----
-# Layout on HF:  corpora/ncrna/  and  corpora/mrna/   (fold splits + sparse label matrices)
+# --- transfer-learning corpora (external, not included in the benchmark) -----
+# Expected layout:  corpora/ncrna/  and  corpora/mrna/   (fold splits + sparse label matrices)
 CORPORA        = Path(os.environ.get("DINOSAUR_CORPORA", ROOT / "third_party/corpora"))
 NCRNA_CORPUS   = Path(os.environ.get("DINOSAUR_NCRNA_CORPUS", CORPORA / "ncrna"))
 # The coding (mRNA) side comes from the companion mRNA->ncRNA transfer study.
