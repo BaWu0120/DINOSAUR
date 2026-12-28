@@ -54,10 +54,8 @@ class ERNIERNA_SPP_Chunk_Extractor:
         return seq_first
 
     def _load_model(self):
-        from transformers import AutoTokenizer, AutoModel
-        tok = AutoTokenizer.from_pretrained("Taykhoom/ERNIE-RNA", trust_remote_code=True)
-        model = AutoModel.from_pretrained("Taykhoom/ERNIE-RNA", trust_remote_code=True,
-                                          output_hidden_states=True)
+        from backbones import load_ernie
+        model, tok = load_ernie()
         model.to(self.device).eval()
         print(f"ERNIE-RNA loaded ({sum(p.numel() for p in model.parameters())/1e6:.1f}M) "
               f"[chunk mode, chunk_batch={self.chunk_batch}]")
@@ -195,3 +193,7 @@ if __name__ == '__main__':
     ext = ERNIERNA_SPP_Chunk_Extractor(args.fasta, args.outdir, chunk_batch=args.batch,
                                        group_size=args.group, use_gpu=not args.cpu)
     ext.extract_all()
+    missing = [r.id for r in SeqIO.parse(args.fasta, "fasta")
+               if not os.path.isfile(join(args.outdir, r.id + ".npy"))]
+    if missing:
+        raise SystemExit(f"Missing {len(missing)} output vectors, first IDs: {missing[:5]}")

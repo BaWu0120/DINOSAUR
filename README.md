@@ -51,6 +51,10 @@ The program writes `work/benchmark/summary.tsv`, the fused scores before evaluat
 
 The run computes model predictions, fusion and evaluation. Language-model feature extraction and BLAST-kNN searches are cached. This benchmark covers the final method on the paper dataset. Training, new FASTA files, baseline comparisons and bootstrap uncertainty are outside this verification. The earlier [source preview](docs/legacy-preview.md) documents development workflows.
 
+## Extract features from FASTA
+
+See [the extraction guide](docs/extraction.md) for the separate GPU environment, pinned weights, three commands and known numerical differences. This step is optional for the CPU benchmark. End-to-end retraining is still under validation.
+
 ## Data and licensing
 
 See [data provenance](data/README.md) and [code license](LICENSE). Third-party data retain their respective terms. Please contact Xiaohang Xue, Chengxin Zhang lab, SIAT, CAS for the matching archives.

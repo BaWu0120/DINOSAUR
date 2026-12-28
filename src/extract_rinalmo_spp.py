@@ -30,6 +30,11 @@ class RiNALMo_SPP_Extractor:
         os.makedirs(output_dir, exist_ok=True)
         print(f"device: {self.device}")
 
+        if self.device != "cuda":
+            raise RuntimeError("RiNALMo-Giga extraction requires CUDA and flash-attn. "
+                               "For the offline CPU benchmark use scripts/benchmark.py.")
+        from backbones import rinalmo_checkpoint
+        rinalmo_checkpoint()
         from rinalmo.pretrained import get_pretrained_model
         self.model, self.alphabet = get_pretrained_model(model_name='giga-v1')
         self.model.to(self.device).eval()
@@ -124,7 +129,11 @@ if __name__ == '__main__':
     parser.add_argument('fasta')
     parser.add_argument('outdir')
     parser.add_argument('--batch', type=int, default=8)
-    parser.add_argument('--cpu', action='store_true')
+    parser.add_argument('--cpu', action='store_true', help='unsupported by RiNALMo-Giga')
     args = parser.parse_args()
     ext = RiNALMo_SPP_Extractor(args.fasta, args.outdir, batch_size=args.batch, use_gpu=not args.cpu)
     ext.extract_all()
+    missing = [r.id for r in SeqIO.parse(args.fasta, "fasta")
+               if not os.path.isfile(join(args.outdir, r.id + ".npy"))]
+    if missing:
+        raise SystemExit(f"Missing {len(missing)} output vectors, first IDs: {missing[:5]}")

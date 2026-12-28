@@ -1,0 +1,13 @@
+# Python 3.11, Linux x86_64. Install PyTorch first. See docs/extraction.md.
+numpy==1.26.4
+transformers==4.36.0
+tokenizers==0.15.2
+huggingface-hub==0.20.3
+biopython==1.82
+einops==0.7.0
+ml-collections==1.1.0
+gdown==7.0.1
+packaging
+tqdm
+ninja
+wheel

@@ -44,14 +44,15 @@ mkdir -p "$PRED_ROOT" "$QUERY_FEATURES"
 "$PYTHON" "$ROOT/src/extract_ernierna_spp.py" "$FASTA" "$QUERY_FEATURES/CCO"
 "$PYTHON" "$ROOT/src/extract_rinalmo_spp_head.py" "$FASTA" "$QUERY_FEATURES/MFO"
 
+# Scheme A: defer DNN ancestor propagation until evaluation of fused scores.
 GPU_ARGS=()
 if [[ "${DINOSAUR_USE_GPU:-0}" == "1" ]]; then GPU_ARGS+=(--use_gpu); fi
 "$PYTHON" "$ROOT/src/predict.py" --config BPO -w "$PRED_ROOT/BPO" -f "$FASTA" \
-  --feature_dir "$QUERY_FEATURES/BPO" --model_dir "$MODEL_DIR" --aspect BPO --parent_prop "${GPU_ARGS[@]}"
+  --feature_dir "$QUERY_FEATURES/BPO" --model_dir "$MODEL_DIR" --aspect BPO "${GPU_ARGS[@]}"
 "$PYTHON" "$ROOT/src/predict.py" --config CCO -w "$PRED_ROOT/CCO" -f "$FASTA" \
-  --feature_dir "$QUERY_FEATURES/CCO" --model_dir "$MODEL_DIR" --aspect CCO --parent_prop "${GPU_ARGS[@]}"
+  --feature_dir "$QUERY_FEATURES/CCO" --model_dir "$MODEL_DIR" --aspect CCO "${GPU_ARGS[@]}"
 "$PYTHON" "$ROOT/src/predict.py" --config MFO -w "$PRED_ROOT/MFO" -f "$FASTA" \
-  --feature_dir "$QUERY_FEATURES/MFO" --model_dir "$MODEL_DIR" --aspect MFO --parent_prop "${GPU_ARGS[@]}"
+  --feature_dir "$QUERY_FEATURES/MFO" --model_dir "$MODEL_DIR" --aspect MFO "${GPU_ARGS[@]}"
 
 "$PYTHON" "$ROOT/scripts/merge_aspect_predictions.py" "$PRED_ROOT" "$PRED_ALL"
 "$PYTHON" "$ROOT/src/fuse_interlabelgo.py" "$PRED_ALL" --champion
