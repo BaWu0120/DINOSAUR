@@ -1,3 +1,35 @@
+"""Build paper folds from the training archive or use the legacy two-corpus layout."""
+import argparse
+import hashlib
+from pathlib import Path
+import subprocess
+import sys
+
+
+def rebuild(root):
+    script = root / "rebuild_labels.py"
+    digest = hashlib.sha256(script.read_bytes()).hexdigest()
+    if digest != "f25c05e97605eccf18cf0fc8110b0c1e5cc4580801ddfb9ed81bb8ba46401098":
+        raise ValueError("Unexpected label builder. Check the training archive version.")
+    for stage, aspect in (("mixed", "BPO"), ("mixed", "CCO"),
+                          ("finetune", "CCO"), ("ncRNA", "MFO")):
+        for fold in range(5):
+            for role in ("train", "valid"):
+                split = root / "splits" / f"{aspect}_{stage}_{fold}_{role}.tsv"
+                if not split.is_file():
+                    raise FileNotFoundError(split)
+    subprocess.run([sys.executable, str(script)], check=True)
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--inputs", type=Path, help="Extracted training_inputs.zip root")
+    args = parser.parse_args()
+    if args.inputs:
+        rebuild(args.inputs)
+        sys.exit(0)
+
+
 # Strategy 2: build the (mRNA+ncRNA) mixed data directory Data/mixed/
 # Merge fold data from trans_RNAFM (mRNA) and trans_RNAFM_finetune_mrna (ncRNA)
 # source mask: True=ncRNA, False=mRNA (for InterlabelGODataset.is_ncrna / loss weighting)

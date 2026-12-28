@@ -1,3 +1,5 @@
+from pathlib import Path
+import hashlib
 import random as rd
 import numpy as np
 import torch
@@ -56,7 +58,7 @@ class BalancedBatchSampler(Sampler):
 # InterlabelGODataset — extended to support source_mask
 # ==================================================================================
 class InterlabelGODataset(Dataset):
-    def __init__(self, features_dir, names_npy, labels_npz, source_mask=None):
+    def __init__(self, features_dir, names_npy, labels_npz, source_mask=None, width=None, n_terms=None):
         self.features_dir = features_dir
         self.data_cache = {}
 
@@ -73,22 +75,15 @@ class InterlabelGODataset(Dataset):
         else:
             self.is_ncrna = np.zeros(len(self.names), dtype=bool)
 
-        print(f"📦 Loading {len(self.names)} feature vectors into the in-memory fast path...")
-
-        missing_count = 0
+        if (len(self.names) == 0 or len(self.names) != len(self.is_ncrna)
+                or self.labels_sparse.shape != (len(self.names), n_terms)):
+            raise ValueError(f"Invalid labels or source mask for {names_npy}")
         for name in tqdm(self.names, desc="RAM Loading", leave=False):
-            feature_path = os.path.join(self.features_dir, f'{name}.npy')
-            if os.path.exists(feature_path):
-                feat = np.load(feature_path)
-                self.data_cache[name] = torch.from_numpy(feat).float()
-            else:
-                missing_count += 1
-                self.data_cache[name] = None
-
-        if missing_count > 0:
-            print(f"⚠️ Preload finished, but {missing_count} feature files are missing.")
-        else:
-            print(f"✅ Fast path ready! All samples are resident in memory.")
+            path = Path(features_dir) / f"{name}.npy"
+            feat = np.load(path)
+            if feat.shape != (width,) or not np.isfinite(feat).all():
+                raise ValueError(f"Expected a finite pooled vector of width {width} in {path}")
+            self.data_cache[name] = torch.from_numpy(feat).float()
 
     def __len__(self):
         return len(self.names)
@@ -96,19 +91,9 @@ class InterlabelGODataset(Dataset):
     def __getitem__(self, idx):
         name = self.names[idx]
         features = self.data_cache.get(name)
-        if features is None:
-            return None
-
-        try:
-            labels_row = self.labels_sparse[idx, :]
-            labels = labels_row.toarray().flatten().astype(np.float32)
-            return {
-                'features': features,
-                'labels': torch.from_numpy(labels),
-                'is_ncrna': self.is_ncrna[idx],
-            }
-        except:
-            return None
+        labels = self.labels_sparse[idx, :].toarray().flatten().astype(np.float32)
+        return {"features": features, "labels": torch.from_numpy(labels),
+                "is_ncrna": self.is_ncrna[idx]}
 
 
 def custom_collate_fn(batch):
@@ -117,7 +102,7 @@ def custom_collate_fn(batch):
         return None
     features = torch.stack([item['features'] for item in batch])
     labels = torch.stack([item['labels'] for item in batch])
-    is_ncrna = torch.tensor([item['is_ncrna'] for item in batch], dtype=torch.bool)
+    is_ncrna = torch.tensor([bool(item['is_ncrna']) for item in batch], dtype=torch.bool)
     return {'features': features, 'labels': labels, 'is_ncrna': is_ncrna}
 
 
@@ -129,12 +114,25 @@ def seed_everything(seed):
         torch.cuda.manual_seed_all(seed)
 
 
-def main(finetune=False, mixed=False, mixed_direct=False, pretrain_mrna=False, finetune_from='mrna'):
+def main(finetune=False, mixed=False, mixed_direct=False, pretrain_mrna=False, finetune_from='mrna', inputs=None, features=None, output=None, fold=None, epochs_override=None):
     config = settings.training_config
     mixed_cfg = settings.mixed_config
     seed_everything(config['seed'])
 
-    if finetune:
+    aspect = settings.CONFIG_NAME
+    if inputs:
+        stage = "finetune" if finetune else ("ncRNA" if aspect == "MFO" else "mixed")
+        data_root = inputs / "rebuilt" / stage
+        save_root = output / stage
+        params = settings.finetune_config if finetune else config
+        lr, epochs = params["learning_rate"], params["epochs"]
+        pretrained_dir = output / "mixed" if finetune else None
+        settings.settings_dict.update(
+            RNAFM_OUTPUT_DIR=features / aspect,
+            obo_file=inputs / "ontology/go.obo",
+            ia_file=inputs / "weights" / ("ncrna_IA.txt" if aspect == "MFO" else "mrna_IA.txt"),
+        )
+    elif finetune:
         fc = settings.finetune_config
         src = fc['src'][finetune_from]
         data_root = fc['finetune_data_dir']
@@ -183,15 +181,29 @@ def main(finetune=False, mixed=False, mixed_direct=False, pretrain_mrna=False, f
         epochs = config['epochs']
         pretrained_dir = None
 
+    if epochs_override is not None:
+        epochs = epochs_override
+    ia = Path(settings.settings_dict["ia_file"])
+    obo = Path(settings.settings_dict["obo_file"])
+    if not obo.is_file():
+        raise FileNotFoundError(obo)
+    print(f"{aspect} IA: {ia} (MF uses IA only for validation)")
+    if inputs:
+        expected = ("8f6f66c01cceba4bf33dd7468a6b741bdcf2bc1a6b5d1024d732cc179d63d59b"
+                    if aspect == "MFO" else
+                    "4bb7523d22697c7715706c79d030d1a4b31f15946be5053c5c632580d425eb42")
+        if hashlib.sha256(ia.read_bytes()).hexdigest() != expected:
+            raise ValueError(f"Incorrect IA file for {aspect}: {ia}")
     ia_dict = {}
-    if os.path.exists(settings.settings_dict['ia_file']):
-        with open(settings.settings_dict['ia_file'], 'r') as f:
-            for line in f:
-                p = line.strip().split()
-                if len(p) == 2:
-                    ia_dict[p[0]] = float(p[1])
-
-    obo_obj = obo_tools.ObOTools(settings.settings_dict['obo_file'])
+    for line in ia.read_text().splitlines():
+        if line.strip():
+            term, value = line.split()
+            ia_dict[term] = float(value)
+    if not ia_dict:
+        raise ValueError(f"Empty IA file: {ia}")
+    cache = Path(save_root) / aspect / (hashlib.sha256(obo.read_bytes()).hexdigest() + ".pkl")
+    cache.parent.mkdir(parents=True, exist_ok=True)
+    obo_obj = obo_tools.ObOTools(str(obo), obo_pkl=str(cache))
     device = 'cuda' if torch.cuda.is_available() else 'cpu'
 
     for aspect in settings.ASPECTS:
@@ -201,22 +213,27 @@ def main(finetune=False, mixed=False, mixed_direct=False, pretrain_mrna=False, f
         os.makedirs(save_dir, exist_ok=True)
 
         term_path = os.path.join(data_root, aspect, f'{aspect}_terms.txt')
-        if not os.path.exists(term_path):
-            continue
+        if inputs:
+            term_path = inputs / "terms" / f"{aspect}_terms.txt"
+        if not os.path.isfile(term_path):
+            raise FileNotFoundError(term_path)
 
         term_list = [line.strip() for line in open(term_path)]
+        if not term_list or set(term_list).difference(ia_dict):
+            raise ValueError(f"Empty vocabulary or missing terms in {ia}")
         weight_tensor = torch.from_numpy(np.array([ia_dict.get(t, 0) + 1e-16 for t in term_list])).to(device)
         child_tensor = torch.from_numpy(obo_obj.generate_child_matrix(term_list)).to(device)
 
         # Unified ZLPR; CCO is no longer special-cased
         strategy = config.get('loss_type', mixed_cfg.get('loss_strategy', 'zlpr'))
 
-        for i in range(config['num_models']):
+        for i in ([fold] if fold is not None else range(config['num_models'])):
             model = SPPNet(
                 spp_levels=settings.SPP_LEVELS,
                 aspect=aspect,
                 layer_list=config['layer_list'],
                 embed_dim=config['embed_dim'],
+                dropout=config["dropout"],
                 go_term_list=term_list
             ).to(device)
 
@@ -228,31 +245,35 @@ def main(finetune=False, mixed=False, mixed_direct=False, pretrain_mrna=False, f
                     model.load_state_dict(state)
                     print(f"  ✅ Loaded pre-trained weights: fold {i}")
                 else:
-                    print(f"  ⚠️ Missing pre-trained weights: {pretrained_path}")
+                    raise FileNotFoundError(pretrained_path)
 
             data_dir = os.path.join(data_root, f'fold_{i}', aspect)
 
             # Fine-tuning mode does not load source_mask (pure ncRNA data, no weighting needed)
             train_source = None
             valid_source = None
-            if not finetune:
+            if not finetune and aspect != "MFO":
                 train_source_path = os.path.join(data_dir, f'{aspect}_train_source.npy')
-                train_source = np.load(train_source_path) if os.path.exists(train_source_path) else None
                 valid_source_path = os.path.join(data_dir, f'{aspect}_valid_source.npy')
+                if inputs and not (os.path.isfile(train_source_path) and os.path.isfile(valid_source_path)):
+                    raise FileNotFoundError(f"Missing mixed source masks in {data_dir}")
+                train_source = np.load(train_source_path) if os.path.exists(train_source_path) else None
                 valid_source = np.load(valid_source_path) if os.path.exists(valid_source_path) else None
 
             train_dataset = InterlabelGODataset(
                 settings.settings_dict['RNAFM_OUTPUT_DIR'],
                 os.path.join(data_dir, f'{aspect}_train_names.npy'),
                 os.path.join(data_dir, f'{aspect}_train_labels.npz'),
-                source_mask=train_source,
+                source_mask=train_source, n_terms=len(term_list),
+                width=sum(settings.SPP_LEVELS) * config["embed_dim"],
             )
 
             val_dataset = InterlabelGODataset(
                 settings.settings_dict['RNAFM_OUTPUT_DIR'],
                 os.path.join(data_dir, f'{aspect}_valid_names.npy'),
                 os.path.join(data_dir, f'{aspect}_valid_labels.npz'),
-                source_mask=valid_source,
+                source_mask=valid_source, n_terms=len(term_list),
+                width=sum(settings.SPP_LEVELS) * config["embed_dim"],
             )
 
             # True data distribution + shuffle; no forced mixing
@@ -262,11 +283,35 @@ def main(finetune=False, mixed=False, mixed_direct=False, pretrain_mrna=False, f
             )
 
             val_loader = DataLoader(
-                val_dataset, batch_size=config['batch_size'], shuffle=False,
+                val_dataset, batch_size=config['pred_batch_size' if aspect == 'MFO' else 'batch_size'], shuffle=False,
                 collate_fn=custom_collate_fn, num_workers=0, pin_memory=True,
             )
 
             # Independent ncRNA weight per aspect
+            if aspect == "MFO":
+                from Network import mf_training as mf
+                optimizer = torch.optim.AdamW(model.parameters(), lr=lr, weight_decay=1e-3,
+                                              amsgrad=True, eps=1e-6)
+                scheduler = torch.optim.lr_scheduler.ReduceLROnPlateau(
+                    optimizer, patience=config["patience"])
+                trainer = mf.Trainer(
+                    model=model, train_loader=train_loader, val_loader=val_loader,
+                    loss_fn=mf.InterLabelLoss(device=device, loss_type="bce"),
+                    optimizer=optimizer, scheduler=scheduler, learning_rate=lr,
+                    metric=mf.FmaxMetric(weight_matrix=weight_tensor, child_matrix=child_tensor, device=device),
+                    weight_matrix=weight_tensor, child_matrix=child_tensor, device=device,
+                    epochs=epochs, patience=config["patience"], min_epochs=config["min_epochs"],
+                    aspect=aspect, monitor=config["monitor"])
+                saved, loss, f1, count = trainer.fit()
+                if not saved:
+                    raise RuntimeError(f"No MF checkpoint for fold {i}")
+                torch.save(trainer.model.state_dict(), Path(save_dir) / f"model_{i}.pt")
+                with open(Path(save_dir) / f"log_{i}.pkl", "wb") as log:
+                    pickle.dump(dict(best_loss=loss, best_f1=f1, num_epoch=count,
+                                     training_history=trainer.history,
+                                     training_config=dict(config, epochs=epochs)), log)
+                continue
+
             nc_weight_cfg = mixed_cfg.get('ncrna_loss_weight', {})
             nc_weight = nc_weight_cfg.get(aspect, 3.0) if isinstance(nc_weight_cfg, dict) else nc_weight_cfg
             mrna_weight = mixed_cfg.get('mrna_loss_weight', 1.0)
@@ -467,10 +512,27 @@ if __name__ == '__main__':
     parser.add_argument('--mixed-direct', action='store_true')
     parser.add_argument('--pretrain-mrna', action='store_true')
     parser.add_argument('--finetune-from', type=str, default='mixed', choices=['mrna', 'mixed'])
+    parser.add_argument("--inputs", type=Path, help="Extracted training_inputs.zip root")
+    parser.add_argument("--features", type=Path, default=Path("work/features"))
+    parser.add_argument("--output", type=Path, default=Path("work/trained"))
+    parser.add_argument("--fold", type=int, choices=range(5))
+    parser.add_argument("--epochs", type=int, help="Override for short checks")
     args = parser.parse_args()
+    if args.epochs is not None and args.epochs < 1:
+        parser.error("--epochs must be positive")
+    if args.inputs:
+        if args.pretrain_mrna or args.mixed_direct or args.finetune_from != "mixed":
+            parser.error("Unsupported paper stage")
+        if args.finetune and (args.config != "CCO" or args.mixed):
+            parser.error("Only CCO supports --finetune from its mixed checkpoints")
+        if args.config == "MFO" and args.mixed:
+            parser.error("MFO uses ncRNA only")
+        args.mixed = args.config != "MFO" and not args.finetune
     if args.config != settings.CONFIG_NAME:
         parser.error(f"--config {args.config} does not match loaded config {settings.CONFIG_NAME}")
     if args.finetune and not settings.finetune_config:
         parser.error(f"{settings.CONFIG_NAME} configuration does not define a fine-tuning stage")
     main(finetune=args.finetune, mixed=args.mixed, mixed_direct=args.mixed_direct,
-         pretrain_mrna=args.pretrain_mrna, finetune_from=args.finetune_from)
+         pretrain_mrna=args.pretrain_mrna, finetune_from=args.finetune_from,
+         inputs=args.inputs, features=args.features, output=args.output,
+         fold=args.fold, epochs_override=args.epochs)

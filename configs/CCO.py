@@ -22,7 +22,7 @@ NCRNA_DATA_DIR = str(paths.NCRNA_CORPUS)
 settings_dict = {
     'root_dir': root_dir,
     'DATA_DIR': str(paths.DATA_TRAIN),
-    'ia_file': str(paths.SRC / 'IA.txt'),
+    'ia_file': join(root_dir, 'training_inputs', 'weights', 'mrna_IA.txt'),
     'obo_file': str(paths.THIRD_PARTY / 'go.obo'),
     'obo_pkl_file': str(paths.THIRD_PARTY / 'obo.pkl'),
     'mrna_seqs_fasta': join(root_dir, 'Data', 'train', 'mrna.fasta'),

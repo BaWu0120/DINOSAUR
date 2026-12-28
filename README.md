@@ -55,6 +55,10 @@ The run computes model predictions, fusion and evaluation. Language-model featur
 
 See [the extraction guide](docs/extraction.md) for the separate GPU environment, pinned weights, three commands and known numerical differences. This step is optional for the CPU benchmark. End-to-end retraining is still under validation.
 
+## Train the classification heads
+
+The [training guide](docs/training.md) covers label reconstruction, extraction from FASTA and all four training stages. It requires the separate training archive. The two benchmark ZIP files alone support inference and evaluation.
+
 ## Data and licensing
 
 See [data provenance](data/README.md) and [code license](LICENSE). Third-party data retain their respective terms. The [Figshare deposit](https://doi.org/10.6084/m9.figshare.35494450) contains the model checkpoints and cached test inputs. The training corpus for transfer learning is separate.
