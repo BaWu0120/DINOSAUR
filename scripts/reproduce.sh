@@ -10,12 +10,11 @@ fi
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 PYTHON="${PYTHON:-python}"
-FASTA="$(realpath "$1")"
+FASTA="$("$PYTHON" -c 'from pathlib import Path; import sys; print(Path(sys.argv[1]).resolve())' "$1")"
 WORK="${DINOSAUR_WORK:-$ROOT/work}"
 MODEL_DIR="${DINOSAUR_MODEL_DIR:-$WORK/models}"
 PRED_ROOT="$WORK/pred"
 PRED_ALL="$WORK/pred_all"
-QUERY_FEATURES="$WORK/pred_features"
 export DINOSAUR_ROOT="$ROOT"
 export DINOSAUR_WORK="$WORK"
 
@@ -23,6 +22,9 @@ export DINOSAUR_WORK="$WORK"
 [[ -s "$ROOT/third_party/go.obo" ]] || { echo "Missing $ROOT/third_party/go.obo; run scripts/download_data.sh" >&2; exit 2; }
 [[ -s "$ROOT/src/IA.txt" ]] || { echo "Missing IA weights: $ROOT/src/IA.txt" >&2; exit 2; }
 
+# Isolate caches when different sequences share an ID across queries.
+query_hash="$("$PYTHON" -c 'import hashlib, sys; print(hashlib.file_digest(sys.stdin.buffer, "sha256").hexdigest())' < "$FASTA")"
+QUERY_FEATURES="$WORK/pred_features/$query_hash"
 for aspect in BPO CCO MFO; do
   case "$aspect" in
     BPO) stage=mixed ;;
@@ -40,14 +42,10 @@ for aspect in BPO CCO MFO; do
 done
 
 mkdir -p "$PRED_ROOT" "$QUERY_FEATURES"
-# Extract training features into the configured source directories. Query features
-# use separate directories so a repeated FASTA ID cannot reuse a training vector.
-"$PYTHON" "$ROOT/src/extract_rinalmo_spp.py" "$ROOT/data/train/219.fasta" "$WORK/database/rinalmo_spp"
-"$PYTHON" "$ROOT/src/extract_ernierna_spp.py" "$ROOT/data/train/219.fasta" "$WORK/database/spp_features_chunk"
-"$PYTHON" "$ROOT/src/extract_rinalmo_spp_head.py" "$ROOT/data/train/219.fasta" "$WORK/database/rinalmo_embeddings"
-"$PYTHON" "$ROOT/src/rna_prepare_data.py" --config BPO --make_db
-"$PYTHON" "$ROOT/src/rna_prepare_data.py" --config CCO --make_db
-"$PYTHON" "$ROOT/src/rna_prepare_data.py" --config MFO --make_db
+# BLAST uses reference sequences and GO annotations only.
+"$PYTHON" "$ROOT/src/rna_prepare_data.py" --config BPO --db-only
+"$PYTHON" "$ROOT/src/rna_prepare_data.py" --config CCO --db-only
+"$PYTHON" "$ROOT/src/rna_prepare_data.py" --config MFO --db-only
 
 "$PYTHON" "$ROOT/src/extract_rinalmo_spp.py" "$FASTA" "$QUERY_FEATURES/BPO"
 "$PYTHON" "$ROOT/src/extract_ernierna_spp.py" "$FASTA" "$QUERY_FEATURES/CCO"
@@ -67,4 +65,4 @@ if [[ "${DINOSAUR_USE_GPU:-0}" == "1" ]]; then GPU_ARGS+=(--use_gpu); fi
 "$PYTHON" "$ROOT/src/fuse_interlabelgo.py" "$PRED_ALL" --champion
 
 echo "Prediction complete: $PRED_ALL/InterLabelGO+.tsv"
-echo "Evaluation: python scripts/evaluate_predictions.py $PRED_ALL/InterLabelGO+.tsv data/test/233.tsv"
+echo "For evaluation, supply annotations for the same queries. See docs/prediction.md."

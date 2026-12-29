@@ -21,6 +21,7 @@ def main() -> None:
     parser.add_argument("--ia", type=Path, default=Path("src/IA.txt"))
     parser.add_argument("--out", type=Path, default=Path("eval"))
     parser.add_argument("--prepare-only", action="store_true", help="write CAFAeval inputs but do not call cafaeval")
+    parser.add_argument("--threads", type=int, default=1)
     parser.add_argument("--cafaeval", default="cafaeval", help="cafaeval executable")
     args = parser.parse_args()
 
@@ -41,7 +42,9 @@ def main() -> None:
         p = pred.loc[(pred["aspect"] == aspect) & pred["EntryID"].isin(ids),
                      ["EntryID", "term", "score"]]
         p = p.sort_values("score", ascending=False).drop_duplicates(["EntryID", "term"])
-        p.to_csv(out_dir / "pred.txt", sep="\t", index=False, header=False)
+        pred_dir = out_dir / "predictions"
+        pred_dir.mkdir(exist_ok=True)
+        p.to_csv(pred_dir / "pred.txt", sep="\t", index=False, header=False)
         g.to_csv(out_dir / "gt.txt", sep="\t", index=False, header=False)
         print(f"{aspect}: {len(ids)} annotated entries, {len(g)} reference terms, {len(p)} predictions")
 
@@ -52,8 +55,8 @@ def main() -> None:
                 raise SystemExit(f"IA weights not found: {args.ia}")
             if shutil.which(args.cafaeval) is None and not Path(args.cafaeval).is_file():
                 raise SystemExit(f"cafaeval executable not found: {args.cafaeval}")
-            cmd = [args.cafaeval, str(args.obo), str(out_dir), str(out_dir / "gt.txt"),
-                   "-out_dir", str(out_dir / "output"), "-threads", "0", "-ia", str(args.ia)]
+            cmd = [args.cafaeval, str(args.obo), str(pred_dir), str(out_dir / "gt.txt"),
+                   "-out_dir", str(out_dir / "output"), "-threads", str(args.threads), "-ia", str(args.ia)]
             subprocess.run(cmd, check=True)
 
 

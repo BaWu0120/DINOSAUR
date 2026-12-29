@@ -18,7 +18,7 @@ obonet>=1.0               # OBO parsing (GO)        (1.0.0)
 networkx>=3.0             # GO DAG traversal        (3.0)
 
 # --- multilabel stratified splitting ---
-iterative-stratification>=0.1.6   # module name: iterstrat  (0.1.6)
+iterative-stratification==0.1.9   # tested with scikit-learn 1.3.2
 
 # --- External Python/model packages and tools (install separately; see README) ---
 #   rinalmo (RiNALMo), RNA-FM `fm` (optional baseline), cafaeval (evaluation CLI)

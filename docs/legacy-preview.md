@@ -2,7 +2,7 @@
 
 Use the [CPU benchmark](../README.md) for the 422 test records. The [Figshare archives](https://doi.org/10.6084/m9.figshare.35494450) provide 15 checkpoints and cached test inputs. The current wFmax values are 0.489 for BP, 0.799 for CC and 0.623 for MF. The benchmark applies max propagation to fused predictions at evaluation.
 
-For new FASTA inputs, follow the [feature extraction guide](extraction.md). Running scripts/reproduce.sh additionally requires model files in the configured layout, GO data, BLAST+ and the prediction dependencies. The full new-sequence workflow remains unverified.
+For new FASTA inputs, follow the [feature extraction guide](extraction.md). Running scripts/reproduce.sh additionally requires model files in the configured layout, GO data, BLAST+ and the prediction dependencies. See [prediction and evaluation](prediction.md) for the five-query test and remaining limitations.
 
 ## Retraining prerequisites
 

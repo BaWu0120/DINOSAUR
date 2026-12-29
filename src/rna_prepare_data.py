@@ -7,9 +7,7 @@ import numpy as np
 import scipy.sparse as ssp
 import pickle
 import shutil
-from sklearn.model_selection import KFold
 from typing import List, Tuple
-from iterstrat.ml_stratifiers import MultilabelStratifiedKFold
 import re
 
 # ==================== directory and module imports ====================
@@ -379,6 +377,8 @@ def process_test_data(oboTools: ObOTools, rnafm_features: dict):
 def main():
     parser = argparse.ArgumentParser(description='RNA GO Annotation Data Preparation')
     parser.add_argument('--config', choices=['BPO', 'CCO', 'MFO'], default=settings.CONFIG_NAME)
+    parser.add_argument('--db-only', action='store_true',
+                        help='Build BLAST database and labels without packaging training features or folds.')
     parser.add_argument('--make_db', action='store_true', help='Create BLAST database from training sequences.')
     parser.add_argument('--ia', action='store_true', help='Calculate Information Content for each GO term.')
     parser.add_argument('--rna_fm', action='store_true', help='Deprecated: RNA-FM vectors do not match final model dimensions; use the aspect-specific extractor directly.')
@@ -390,6 +390,8 @@ def main():
     args = parser.parse_args()
     if args.config != settings.CONFIG_NAME:
         parser.error(f"--config {args.config} does not match loaded config {settings.CONFIG_NAME}")
+    if args.db_only and (args.generate_test or args.ia or args.rna_fm):
+        parser.error("--db-only cannot be combined with test, IA or feature preparation")
     if args.rna_fm:
         parser.error("--rna_fm creates legacy RNA-FM features that are incompatible with the final models; run the RiNALMo/ERNIE-RNA extractor for the selected aspect first")
     
@@ -430,8 +432,10 @@ def main():
     
     if not args.generate_test:
         # step 3: create the BLAST database if requested (training set only)
-        if args.make_db:
+        if args.make_db or args.db_only:
             run_make_db(processed_terms_df, seq_dict)
+            if args.db_only:
+                return
             
         # step 5: run the IA computation if requested (training set only)
         if args.ia:
@@ -499,6 +503,7 @@ def main():
                 print(f"Warning: Insufficient samples or positive labels found for {aspect}. Skipping cross-validation split.", file=sys.stderr)
                 continue
                 
+            from iterstrat.ml_stratifiers import MultilabelStratifiedKFold
             mskf = MultilabelStratifiedKFold(n_splits=5, shuffle=True, random_state=42)
             
             for fold, (train_valid_index, test_index) in enumerate(mskf.split(names, labels_dense)):

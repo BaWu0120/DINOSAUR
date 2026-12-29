@@ -1,6 +1,6 @@
 # Train DINOSAUR from RNA sequences
 
-This validation workflow trains five classification heads per GO aspect using frozen language models. Use the separate candidate archive training_inputs.zip (SHA-256 `6c017b9d6de4f1ff3380cc3938ef4dec1951b48082ea92b6530c8d44537bd638`). The benchmark deposit does not contain this archive. The input mRNA corpus uses a vocabulary informed by the historical unique_225 release. The label builder reads the supplied training annotations and splits and excludes test/233.tsv.
+This validation workflow trains five classification heads per GO aspect using frozen language models. Use the separate candidate archive training_inputs.zip (SHA-256 `6c017b9d6de4f1ff3380cc3938ef4dec1951b48082ea92b6530c8d44537bd638`). The archive is not yet publicly available. See [prediction and evaluation](prediction.md) for the separate BLAST+ and CAFA steps. The input mRNA corpus uses a vocabulary informed by the historical unique_225 release. The label builder reads the supplied training annotations and splits and excludes test/233.tsv.
 
 ## Run on Linux
 

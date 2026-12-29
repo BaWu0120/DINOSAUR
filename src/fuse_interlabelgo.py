@@ -78,34 +78,28 @@ _obo_loaded = False
 
 
 def _load_obo(pred_dir):
-    """Best-effort load of the experiment's obo_tools (for goID2name); on failure, output the term itself"""
+    """Read display names from the pinned GO release without loading user code."""
     global _obo_loaded
-    utils_dir = os.path.join(os.path.dirname(os.path.abspath(pred_dir)), 'utils')
-    if not _obo_loaded and os.path.isdir(utils_dir):
-        try:
-            sys.path.insert(0, utils_dir)
-            from obo_tools import ObOTools
-            obo_file = os.path.join(utils_dir, 'go.obo')
-            if os.path.exists(obo_file):
-                _go_name_cache['_tool'] = ObOTools(go_obo=obo_file)
-        except Exception as e:
-            print(f'[note] goID2name unavailable, outputting raw terms: {e}')
-        _obo_loaded = True
+    if _obo_loaded:
+        return
+    root = os.environ.get("DINOSAUR_ROOT") or os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    path = os.path.join(root, "third_party", "go.obo")
+    if not os.path.isfile(path):
+        return
+    term = None
+    with open(path, encoding="utf-8") as ontology:
+        for line in ontology:
+            if line.startswith("["):
+                term = None
+            elif line.startswith("id: GO:"):
+                term = line[4:].strip()
+            elif term and line.startswith("name: "):
+                _go_name_cache[term] = line[6:].strip()
+    _obo_loaded = True
 
 
 def _go_name(term):
-    if term in _go_name_cache:
-        return _go_name_cache[term]
-    tool = _go_name_cache.get('_tool')
-    if tool is not None:
-        try:
-            name = tool.goID2name(term)
-            _go_name_cache[term] = name
-            return name
-        except Exception:
-            pass
-    _go_name_cache[term] = term
-    return term
+    return _go_name_cache.get(term, term)
 
 
 def load_inputs(pred_dir):

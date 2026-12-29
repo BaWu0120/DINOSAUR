@@ -37,7 +37,7 @@ python src/extract_rinalmo_spp_head.py data/test/233.fasta work/features/MFO --b
 
 All three scripts produce one pooled float32 vector per RNA. For MF the original pipeline stored per-base embeddings and pooled inside the model. Use the exported vector directly with SPPNet. Do not pool twice.
 
-The original audit sampled 24 records per aspect including training records. The largest observed absolute changes in five-fold mean DNN scores relative to historical inputs were approximately 0.000357 (BP), 0.0000021 (CC) and 0.000396 (MF). Some BP and MF scores crossed thresholds. These observations do not bound the error on the complete dataset. For the published scores use the archived benchmark inputs. The scripts/reproduce.sh workflow now defers DNN parent propagation until evaluation of fused scores. That workflow also needs BLAST databases and checkpoints and has not been validated end to end.
+The original audit sampled 24 records per aspect including training records. The largest observed absolute changes in five-fold mean DNN scores relative to historical inputs were approximately 0.000357 (BP), 0.0000021 (CC) and 0.000396 (MF). Some BP and MF scores crossed thresholds. These observations do not bound the error on the complete dataset. For the published scores use the archived benchmark inputs. The scripts/reproduce.sh workflow now defers DNN parent propagation until evaluation of fused scores. See [prediction and evaluation](prediction.md) for the tested stages, dependencies and limitations.
 
 ## Validation scope
 
