@@ -182,6 +182,7 @@ class InterLabelGO_pipeline:
                  config_path:str=None, model_dir:str=settings.settings_dict['MODEL_CHECKPOINT_DIR'],
                  no_align:bool=False, combine:bool=True, combine_method:str='seqid', parent_prop:bool=False) -> None:
         self.working_dir = os.path.abspath(working_dir)
+        os.makedirs(self.working_dir, exist_ok=True)
         self.fasta_file = os.path.abspath(fasta_file)
         self.pred_batch_size = pred_batch_size
         
@@ -262,6 +263,8 @@ class InterLabelGO_pipeline:
             features_dir=feature_dir,
             names_npy=name_npy_path,
             labels_npz=labels_npz_path,
+            n_terms=1,  # create_dataset_files writes a single placeholder column
+            width=sum(settings.SPP_LEVELS) * settings.training_config["embed_dim"],
         )
         
         if len(PredictDataset) == 0:
@@ -290,20 +293,26 @@ class InterLabelGO_pipeline:
         
         for aspect in self.aspects:
             aspect_model_dir = os.path.join(self.model_dir, aspect)
-            if not os.path.exists(aspect_model_dir):
-                continue
-            
-            models = [os.path.join(aspect_model_dir, model) for model in os.listdir(aspect_model_dir) if model.endswith('.pt')]
-            if len(models) == 0: continue
-            
-            term_list_path = os.path.join(settings.settings_dict['TRAIN_DATA_CLEAN_DIR'], aspect, f'{aspect}_terms.txt')
-            if not os.path.exists(term_list_path): continue
-            
+            stage = {"BPO": "mixed", "CCO": "finetune", "MFO": "ncRNA"}[aspect]
+            staged_dir = os.path.join(self.model_dir, stage, aspect)
+            if os.path.isdir(staged_dir):
+                aspect_model_dir = staged_dir
+            models = sorted(os.path.join(aspect_model_dir, name)
+                            for name in os.listdir(aspect_model_dir)
+                            if name.startswith("model_") and name.endswith(".pt"))
+            if not models:
+                raise FileNotFoundError(f"No model_*.pt in {aspect_model_dir}")
+            term_list_path = os.path.join(aspect_model_dir, f"{aspect}_terms.txt")
+            if not os.path.isfile(term_list_path):
+                legacy = os.path.join(settings.settings_dict["TRAIN_DATA_CLEAN_DIR"], aspect, f"{aspect}_terms.txt")
+                bundled = os.path.join(os.path.dirname(__file__), "..", "data", "terms", f"{aspect}_terms.txt")
+                term_list_path = legacy if aspect_model_dir != staged_dir and os.path.isfile(legacy) else bundled
+
             term_list = []
             with open(term_list_path) as f:
                 for line in f: term_list.append(line.rstrip())
 
-            obo_obj = obo_tools.ObOTools(settings.settings_dict['obo_file'])
+            obo_obj = oboTools
             child_array = obo_obj.generate_child_matrix(term_list)
             child_tensor = torch.from_numpy(child_array).float().to(self.device)
 

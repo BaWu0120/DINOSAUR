@@ -24,10 +24,19 @@ export DINOSAUR_WORK="$WORK"
 [[ -s "$ROOT/src/IA.txt" ]] || { echo "Missing IA weights: $ROOT/src/IA.txt" >&2; exit 2; }
 
 for aspect in BPO CCO MFO; do
-  [[ -d "$MODEL_DIR/$aspect" ]] || { echo "Missing checkpoints: $MODEL_DIR/$aspect" >&2; exit 2; }
+  case "$aspect" in
+    BPO) stage=mixed ;;
+    CCO) stage=finetune ;;
+    MFO) stage=ncRNA ;;
+  esac
+  checkpoint_dir="$MODEL_DIR/$aspect"
+  if [[ -d "$MODEL_DIR/$stage/$aspect" ]]; then
+    checkpoint_dir="$MODEL_DIR/$stage/$aspect"
+  fi
+  [[ -d "$checkpoint_dir" ]] || { echo "Missing checkpoints: $checkpoint_dir" >&2; exit 2; }
   shopt -s nullglob
-  checkpoints=("$MODEL_DIR/$aspect"/model_*.pt)
-  (( ${#checkpoints[@]} > 0 )) || { echo "No model_*.pt checkpoints found in $MODEL_DIR/$aspect" >&2; exit 2; }
+  checkpoints=("$checkpoint_dir"/model_*.pt)
+  (( ${#checkpoints[@]} > 0 )) || { echo "No model_*.pt checkpoints found in $checkpoint_dir" >&2; exit 2; }
 done
 
 mkdir -p "$PRED_ROOT" "$QUERY_FEATURES"

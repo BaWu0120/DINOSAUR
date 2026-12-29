@@ -33,4 +33,23 @@ python src/train.py --config MFO "${args[@]}"
 
 CC fine-tuning loads the matching mixed fold. MF uses dropout 0.3, mean BCE, AMSGrad and a validation-loss scheduler. Final benchmark evaluation uses ncRNA IA for every aspect. The CPU benchmark reads archived checkpoints separately.
 
-Small CPU runs using previously extracted vectors checked training and checkpoint reload for one batch per stage. Full five-fold GPU retraining from FASTA and the combined wrapper still need validation. Feature extraction can vary slightly across environments.
+## Predict with newly trained heads
+
+Use the same GO release as training. For example, in a clean checkout, after extracting features for a query FASTA using the [extraction guide](extraction.md), run the DNN branch without alignment:
+
+```bash
+mkdir -p third_party
+cp -n work/training_inputs/ontology/go.obo third_party/go.obo
+cmp work/training_inputs/ontology/go.obo third_party/go.obo
+python src/predict.py --config CCO --no_align -f query.fasta -w work/query/CCO \
+  --model_dir work/paper-training/models --feature_dir work/query-features/CCO
+```
+
+The model root selects mixed/BPO, finetune/CCO and ncRNA/MFO. Checkpoints now include a sibling term-order file. Earlier staged models use the matching bundled vocabulary. A flat model root with BPO, CCO and MFO subfolders is also supported. Each run averages the available folds. A one-fold check does not reproduce the five-fold ensemble. Use a fresh ontology cache when changing GO versions. The separate alignment workflow in scripts/reproduce.sh accepts this root via DINOSAUR_MODEL_DIR and also requires BLAST+ and reference data.
+
+## Reproduction notes
+
+- Always specify --inputs. Legacy paths assume a different directory layout. Use the original archive with the included IA files. Their hashes are checked after converting CRLF to LF.
+- As in the original BP and CC runs, the trainer uses the five-epoch EarlyStop default and tracks validation Fmax when monitor is set to both. The legacy min_epochs field of 15 is unused for these two aspects. MF uses 15 and monitors validation loss.
+- The MF training wrapper extracts features in batches of 8 to match the original setting. The separate extraction example uses 16. MF data loading uses zero worker processes here instead of up to two in the original runs. Pinned memory is requested on all devices.
+- A clean GPU environment produced pooled features from a small FASTA subset and trained each stage for one batch with one validation batch. This does not validate full five-fold retraining or the combined wrapper. Feature extraction can vary slightly across environments.

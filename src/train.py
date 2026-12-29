@@ -187,12 +187,13 @@ def main(finetune=False, mixed=False, mixed_direct=False, pretrain_mrna=False, f
     obo = Path(settings.settings_dict["obo_file"])
     if not obo.is_file():
         raise FileNotFoundError(obo)
-    print(f"{aspect} IA: {ia} (MF uses IA only for validation)")
+    usage = "validation only" if aspect == "MFO" else "training and validation"
+    print(f"{aspect} IA: {ia} ({usage})")
     if inputs:
-        expected = ("8f6f66c01cceba4bf33dd7468a6b741bdcf2bc1a6b5d1024d732cc179d63d59b"
+        expected = ("68b211ecaeb93748ff25765e7d92998def7dfff4d5685379539ac306917a4a4c"
                     if aspect == "MFO" else
                     "4bb7523d22697c7715706c79d030d1a4b31f15946be5053c5c632580d425eb42")
-        if hashlib.sha256(ia.read_bytes()).hexdigest() != expected:
+        if hashlib.sha256(ia.read_bytes().replace(b"\r\n", b"\n")).hexdigest() != expected:
             raise ValueError(f"Incorrect IA file for {aspect}: {ia}")
     ia_dict = {}
     for line in ia.read_text().splitlines():
@@ -221,6 +222,11 @@ def main(finetune=False, mixed=False, mixed_direct=False, pretrain_mrna=False, f
         term_list = [line.strip() for line in open(term_path)]
         if not term_list or set(term_list).difference(ia_dict):
             raise ValueError(f"Empty vocabulary or missing terms in {ia}")
+        if inputs:
+            terms_out = Path(save_dir) / f"{aspect}_terms.txt"
+            if terms_out.exists() and terms_out.read_text().splitlines() != term_list:
+                raise ValueError(f"Conflicting GO vocabulary in {save_dir}")
+            terms_out.write_text("\n".join(term_list) + "\n")
         weight_tensor = torch.from_numpy(np.array([ia_dict.get(t, 0) + 1e-16 for t in term_list])).to(device)
         child_tensor = torch.from_numpy(obo_obj.generate_child_matrix(term_list)).to(device)
 
