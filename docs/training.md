@@ -1,6 +1,6 @@
 # Train DINOSAUR from RNA sequences
 
-This validation workflow trains five classification heads per GO aspect using frozen language models. Use the separate candidate archive training_inputs.zip (SHA-256 `6c017b9d6de4f1ff3380cc3938ef4dec1951b48082ea92b6530c8d44537bd638`). The archive is not yet publicly available. See [prediction and evaluation](prediction.md) for the separate BLAST+ and CAFA steps. The input mRNA corpus uses a vocabulary informed by the historical unique_225 release. The label builder reads the supplied training annotations and splits and excludes test/233.tsv.
+Train five classification heads per GO aspect using frozen language models. Download [training_inputs.zip](https://ndownloader.figshare.com/files/73112908) from [Figshare v2](https://doi.org/10.6084/m9.figshare.35494450.v2) into the repository root or use the command below. See [prediction and evaluation](prediction.md) for the separate BLAST+ and CAFA steps. The input mRNA corpus uses a vocabulary informed by the historical unique_225 release. The label builder reads the supplied training annotations and splits and excludes test/233.tsv.
 
 ## Run on Linux
 
@@ -8,8 +8,14 @@ Follow the [GPU extraction setup](extraction.md) including both backbones. Activ
 
 ```bash
 python -m pip install scipy==1.11.4 pandas==2.1.4 obonet==1.0.0 networkx==3.2.1
-unzip training_inputs.zip -d work/training_inputs
-bash scripts/train_paper.sh work/training_inputs work/paper-training
+# Skip the download if the archive is already in the repository root.
+curl -fL https://ndownloader.figshare.com/files/73112908 -o training_inputs.zip
+(
+  set -e
+  echo '6c017b9d6de4f1ff3380cc3938ef4dec1951b48082ea92b6530c8d44537bd638  training_inputs.zip' | sha256sum -c -
+  python -m zipfile -e training_inputs.zip work/training_inputs
+  bash scripts/train_paper.sh work/training_inputs work/paper-training
+)
 ```
 
 ## Run individual stages

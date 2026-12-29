@@ -6,7 +6,7 @@ For new FASTA inputs, follow the [feature extraction guide](extraction.md). Runn
 
 ## Retraining prerequisites
 
-The repository includes ncRNA training and test FASTA and GO annotation files. Reproducing training also requires the original fold assignments, label matrices or their reconstruction, training weights and the mRNA corpus for BP and CC. The benchmark archives alone do not supply these inputs. Full retraining has not yet been validated.
+The repository includes ncRNA training and test FASTA and GO annotation files. Reproducing training also requires the original fold assignments, label matrices or their reconstruction, training weights and the mRNA corpus for BP and CC. Get [training_inputs.zip](https://ndownloader.figshare.com/files/73112908) from [Figshare v2](https://doi.org/10.6084/m9.figshare.35494450.v2) and follow the [training guide](training.md). Full retraining has not yet been validated.
 
 ## Historical instructions
 

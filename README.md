@@ -4,12 +4,12 @@ DINOSAUR predicts Gene Ontology (GO) functions of non-coding RNAs. This benchmar
 
 ## Run the paper benchmark on CPU
 
-Use Python 3.12 and a fresh environment. Download both files individually from [Figshare (DOI 10.6084/m9.figshare.35494450)](https://doi.org/10.6084/m9.figshare.35494450). Keep both ZIP archives intact in a directory named `assets` next to this README.
+Use Python 3.12 and a fresh environment. Download the two files below from [Figshare v2](https://doi.org/10.6084/m9.figshare.35494450.v2). Keep both ZIP archives intact in a directory named `assets` next to this README.
 
 | File | Size | Contents |
 |---|---:|---|
-| `models.zip` | 1.40 GB | Five trained SPPNet checkpoints for each of BP, CC and MF |
-| `benchmark.zip` | 118 MB | Pooled features for 422 RNAs in each aspect, BLAST-kNN scores, sequence identities and GO release 2025-06-01 |
+| [models.zip](https://ndownloader.figshare.com/files/73032292) | 1.40 GB | Five trained SPPNet checkpoints for each of BP, CC and MF |
+| [benchmark.zip](https://ndownloader.figshare.com/files/73032289) | 118 MB | Pooled features for 422 RNAs in each aspect, BLAST-kNN scores, sequence identities and GO release 2025-06-01 |
 
 The script verifies SHA-256 digests before loading model weights. No GPU, backbone downloads, BLAST installation or training data preparation is required.
 
@@ -59,8 +59,8 @@ See [prediction and evaluation](docs/prediction.md) for BLAST-kNN, fusion and sc
 
 ## Train the classification heads
 
-The [training guide](docs/training.md) covers label reconstruction, extraction from FASTA and all four training stages. It requires the separate training archive. The two benchmark ZIP files alone support inference and evaluation.
+Download [training_inputs.zip](https://ndownloader.figshare.com/files/73112908) (34.47 MB) from [Figshare v2](https://doi.org/10.6084/m9.figshare.35494450.v2) and follow the [training guide](docs/training.md). The archive includes RNA sequences, annotations, five-fold splits, GO terms, IA weights and a label builder. Obtain the pretrained RiNALMo and ERNIE-RNA backbones separately for feature extraction.
 
 ## Data and licensing
 
-See [data provenance](data/README.md) and [code license](LICENSE). Third-party data retain their respective terms. The [Figshare deposit](https://doi.org/10.6084/m9.figshare.35494450) contains the model checkpoints and cached test inputs. The separate training archive is not yet publicly available. The two benchmark files do not support retraining.
+See [data provenance](data/README.md) and [code license](LICENSE). Third-party data retain their respective terms. The [Figshare deposit](https://doi.org/10.6084/m9.figshare.35494450) contains the model checkpoints, cached test inputs and training data.
