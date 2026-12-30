@@ -5,6 +5,7 @@ sys.path.append(os.path.dirname(os.path.abspath(__file__)))
 
 import torch
 from Bio import SeqIO
+from alignment_voting import score_hits
 import numpy as np
 import pickle
 import scipy.sparse as ssp
@@ -41,7 +42,7 @@ oboTools = obo_tools.ObOTools(
     obo_pkl=settings.settings_dict['obo_pkl_file']
 )
 
-# ==================== Alignment-KNN class integration (unchanged) ====================
+# ==================== Alignment-KNN ====================
 class AlignmentKNN_RNA:
     def __init__(self, working_dir: str, fasta_file: str, oboTools,
                  db_dir: str = settings.settings_dict['ALIGNMENT_DB_DIR'],
@@ -98,8 +99,6 @@ class AlignmentKNN_RNA:
         columns = ['query', 'target', 'bitscore', 'pident', 'evalue', 'qlen', 'slen', 'length', 'nident']
         try:
             df = pd.read_csv(blast_out, sep='\t', names=columns)
-            df['ident'] = df['nident'] / df[['qlen', 'slen']].min(axis=1)
-            df['ident'] = df['ident'].round(4)
             return {q: g for q, g in df.groupby('query')}
         except pd.errors.EmptyDataError:
             print(f"No BLAST hits found in {blast_out}. Returning empty results.")
@@ -113,29 +112,7 @@ class AlignmentKNN_RNA:
             if hits is None or hits.empty:
                 max_seqids[aspect] = 0.0
                 continue
-            hits = hits.sort_values('bitscore', ascending=False).head(5)
-            sum_bitscore = hits['bitscore'].sum()
-            if sum_bitscore > 0:
-                seqid = (hits['ident'] * hits['bitscore']).sum() / sum_bitscore
-                max_seqids[aspect] = seqid
-            else:
-                max_seqids[aspect] = 0.0
-            hits['weighted_bitscore'] = hits['bitscore'] * hits['ident']
-            total_weighted_bitscore = hits['weighted_bitscore'].sum()
-            term_scores = {}
-            if total_weighted_bitscore > 0:
-                for _, row in hits.iterrows():
-                    target = row['target']
-                    if target in labels:
-                        target_go_terms = labels[target]
-                        for term in target_go_terms:
-                            term_scores[term] = term_scores.get(term, 0.0) + row['weighted_bitscore']
-                aspect_scores = {
-                    term: score / total_weighted_bitscore
-                    for term, score in term_scores.items()
-                }
-            else:
-                aspect_scores = {}
+            aspect_scores, max_seqids[aspect] = score_hits(hits, labels)
             final_aspect_scores = self.oboTools.backprop_cscore(aspect_scores, min_cscore=0.001)
             results[aspect] = final_aspect_scores
         return rna_id, results, max_seqids

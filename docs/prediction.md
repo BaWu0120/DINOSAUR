@@ -25,6 +25,12 @@ bash scripts/reproduce.sh query.fasta
 
 Use unique FASTA record IDs that are safe filenames. Choose a new work directory for each run to preserve earlier predictions. The wrapper builds aspect-specific databases from data/train/219.fasta and 219.tsv using --db-only. It extracts query features, averages available folds and runs BLAST-kNN. The final fixed-weight fusion file is **work/query-run/pred_all/InterLabelGO+.tsv**. Individual aspect directories contain intermediate outputs.
 
+## BLAST-kNN voting
+
+For each query and GO aspect, BLASTn returns up to 200 targets. Keep the highest-bit-score alignment per target. Each retained target contributes a weight of `bitscore * (nident / max(qlen, slen))` without intermediate rounding. A term receives the sum of weights supporting it divided by the total weight of all retained targets, including those without a matching label. The top five distinct targets by bit score are used only for the separate MaxSeqID statistic. Fixed-weight fusion does not use MaxSeqID.
+
+If you previously ran the top-five voting implementation, rerun prediction in a fresh work directory. The classifiers and archived benchmark inputs are unchanged.
+
 ## Optional evaluation
 
 Use matching reference annotations with EntryID, term and aspect columns. Use data/test/233.tsv only for the corresponding paper test set. For a subset, restrict the reference to the selected queries. For unlabeled queries, stop at prediction.
