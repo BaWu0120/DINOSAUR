@@ -1,10 +1,18 @@
 # DINOSAUR
 
-DINOSAUR predicts Gene Ontology (GO) functions of non-coding RNAs. This benchmark reproduces the final DINOSAUR scores on the 422 paper targets using the repository's SPPNet and fixed-weight fusion implementation.
+DINOSAUR predicts Gene Ontology (GO) terms from non-coding RNA sequences. It combines RNA language model predictions with annotations from BLASTn matches for biological process (BP), cellular component (CC) and molecular function (MF).
+
+| Task | Files to download from [Figshare v2](https://doi.org/10.6084/m9.figshare.35494450.v2) | Environment |
+|---|---|---|
+| [Reproduce the published scores](#run-the-paper-benchmark-on-cpu) | [models.zip](https://ndownloader.figshare.com/files/73032292) and [benchmark.zip](https://ndownloader.figshare.com/files/73032289) | Python 3.12, CPU |
+| [Predict functions for new RNA sequences](docs/prediction.md) | [models.zip](https://ndownloader.figshare.com/files/73032292) and your own transcript FASTA | Linux, Python 3.11, NVIDIA GPU, BLAST+ |
+| [Train five folds from RNA sequences](docs/training.md) | [training_inputs.zip](https://ndownloader.figshare.com/files/73112908) | Linux, Python 3.11, NVIDIA GPU |
+
+Run commands from the repository root. For prediction and training, follow the [GPU setup](docs/extraction.md) to obtain RiNALMo and ERNIE-RNA. The CPU benchmark uses cached features and BLAST-kNN scores for the 422 test RNAs.
 
 ## Run the paper benchmark on CPU
 
-Use Python 3.12 and a fresh environment. Download the two files below from [Figshare v2](https://doi.org/10.6084/m9.figshare.35494450.v2). Keep both ZIP archives intact in a directory named `assets` next to this README.
+Use Python 3.12 and a fresh environment. Keep both ZIP archives intact in a directory named `assets` next to this README.
 
 | File | Size | Contents |
 |---|---:|---|
@@ -49,17 +57,7 @@ The program writes `work/benchmark/summary.tsv`, the fused scores before evaluat
 2. Keep DNN scores above 0.001 and up to 500 terms per RNA. Fuse with the archived BLAST-kNN scores using DNN weights of 0.55 for BP and 0.50 for CC and MF. Apply the same score cutoff and top-500 limit after fusion.
 3. Use CAFA-evaluator 1.3.0 with max propagation after fusion, CAFA normalization and the fixed ncRNA training weights in `src/IA.txt`. Maximize unweighted and IA-weighted F independently over thresholds 0.01 through 0.99 in increments of 0.01. Expected values are used only for the final check.
 
-The run computes model predictions, fusion and evaluation. Language-model feature extraction and BLAST-kNN searches are cached. This benchmark covers the final method on the paper dataset. Training, new FASTA files, baseline comparisons and bootstrap uncertainty are outside this verification. See the [workflow status](docs/legacy-preview.md) for training prerequisites and the historical preview.
-
-## Extract features from FASTA
-
-See [the extraction guide](docs/extraction.md) for the separate GPU environment, pinned weights, three commands and known numerical differences. This step is optional for the CPU benchmark. End-to-end retraining is still under validation.
-
-See [prediction and evaluation](docs/prediction.md) for BLAST-kNN, fusion and scoring new queries.
-
-## Train the classification heads
-
-Download [training_inputs.zip](https://ndownloader.figshare.com/files/73112908) (34.47 MB) from [Figshare v2](https://doi.org/10.6084/m9.figshare.35494450.v2) and follow the [training guide](docs/training.md). The archive includes RNA sequences, annotations, five-fold splits, GO terms, IA weights and a label builder. Obtain the pretrained RiNALMo and ERNIE-RNA backbones separately for feature extraction.
+The table gives reference values for the archived models and inputs. A separate Linux run trained all five folds from the supplied sequences and predicted all 422 test RNAs from FASTA. Retraining can change individual scores and optimal thresholds.
 
 ## Data and licensing
 

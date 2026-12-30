@@ -41,21 +41,11 @@ CC fine-tuning loads the matching mixed fold. MF uses dropout 0.3, mean BCE, AMS
 
 ## Predict with newly trained heads
 
-Use the same GO release as training. For example, in a clean checkout, after extracting features for a query FASTA using the [extraction guide](extraction.md), run the DNN branch without alignment:
+Follow [prediction and evaluation](prediction.md) with `DINOSAUR_MODEL_DIR="$PWD/work/paper-training/models"`. The prediction script selects the BP mixed, CC fine-tuned and MF ncRNA checkpoints. It averages all available folds, so check that each final directory contains `model_0.pt` through `model_4.pt` and retain the term-order files.
 
-```bash
-mkdir -p third_party
-cp -n work/training_inputs/ontology/go.obo third_party/go.obo
-cmp work/training_inputs/ontology/go.obo third_party/go.obo
-python src/predict.py --config CCO --no_align -f query.fasta -w work/query/CCO \
-  --model_dir work/paper-training/models --feature_dir work/query-features/CCO
-```
+## Reproducibility
 
-The model root selects mixed/BPO, finetune/CCO and ncRNA/MFO. Checkpoints now include a sibling term-order file. Earlier staged models use the matching bundled vocabulary. A flat model root with BPO, CCO and MFO subfolders is also supported. Each run averages the available folds. A one-fold check does not reproduce the five-fold ensemble. Use a fresh ontology cache when changing GO versions. The separate alignment workflow in scripts/reproduce.sh accepts this root via DINOSAUR_MODEL_DIR and also requires BLAST+ and reference data.
-
-## Reproduction notes
-
-- Always specify --inputs. Legacy paths assume a different directory layout. Use the original archive with the included IA files. Their hashes are checked after converting CRLF to LF.
-- As in the original BP and CC runs, the trainer uses the five-epoch EarlyStop default and tracks validation Fmax when monitor is set to both. The legacy min_epochs field of 15 is unused for these two aspects. MF uses 15 and monitors validation loss.
-- The MF training wrapper extracts features in batches of 8 to match the original setting. The separate extraction example uses 16. MF data loading uses zero worker processes here instead of up to two in the original runs. Pinned memory is requested on all devices.
-- A clean GPU environment produced pooled features from a small FASTA subset and trained each stage for one batch with one validation batch. This does not validate full five-fold retraining or the combined wrapper. Feature extraction can vary slightly across environments.
+- Use the IA files and fold assignments in the training archive. The training script checks IA hashes after normalizing line endings.
+- BP and CC track validation Fmax with the five-epoch EarlyStop default. MF monitors validation loss with a patience of 15 epochs.
+- The training wrapper extracts MF features in batches of eight. Variations in GPU arithmetic, batch size and optimization can change individual predictions.
+- A full Linux run completed all 20 training tasks across four stages and generated 15 final classifiers. On the 422 test RNAs, all six Fmax and weighted Fmax values differed by less than 1% relative to the published scores in that run. This is an observed result for one run.

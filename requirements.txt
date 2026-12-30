@@ -1,5 +1,6 @@
 # DINOSAUR — Python dependencies
-# Derived from the actual imports in src/ and configs/ (Python 3.10; single NVIDIA GPU).
+# For installation, follow the task-specific environments in README.md.
+# FASTA prediction and training use Python 3.11. The CPU benchmark uses Python 3.12.
 # ">=" = minimum tested; the versions in parentheses were used for the paper.
 
 # --- core (>= : minimum tested; versions in parentheses were used for the paper) ---

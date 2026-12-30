@@ -25,6 +25,6 @@ sequences and annotations; do not strip suffixes unless the annotations are tran
 Licenses: UniProt-GOA and RNAcentral data are distributed under CC BY 4.0. Please cite UniProt,
 RNAcentral and the Gene Ontology Consortium alongside this work.
 
-## Source-preview audit status
+## Sequence orientation
 
-The orientation-aware train/test overlap audit is ongoing. A reverse-complement exact match was reported during subsequent sequence-identity analysis; its sequence provenance and interpretation remain under review. The packaged datasets retain the original benchmark records.
+After normalizing U to T, no test sequence exactly matches a training sequence in the supplied orientation. One test sequence matches the reverse complement of a training sequence. The benchmark retains the original records and transcript orientations.
