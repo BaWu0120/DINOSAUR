@@ -6,6 +6,7 @@ sys.path.append(os.path.dirname(os.path.abspath(__file__)))
 import torch
 from Bio import SeqIO
 from alignment_voting import score_hits
+from ensemble import aggregate_folds
 import numpy as np
 import pickle
 import scipy.sparse as ssp
@@ -279,6 +280,10 @@ class InterLabelGO_pipeline:
                             if name.startswith("model_") and name.endswith(".pt"))
             if not models:
                 raise FileNotFoundError(f"No model_*.pt in {aspect_model_dir}")
+            if aspect == "CCO":
+                expected = [f"model_{i}.pt" for i in range(5)]
+                if [os.path.basename(path) for path in models] != expected:
+                    raise ValueError(f"Expected model_0.pt through model_4.pt in {aspect_model_dir}")
             term_list_path = os.path.join(aspect_model_dir, f"{aspect}_terms.txt")
             if not os.path.isfile(term_list_path):
                 legacy = os.path.join(settings.settings_dict["TRAIN_DATA_CLEAN_DIR"], aspect, f"{aspect}_terms.txt")
@@ -322,12 +327,14 @@ class InterLabelGO_pipeline:
                 predictor.update_model(model, child_tensor)
                 protein_ids, y_preds = predictor.predict()
                 predictions.append(y_preds)
-                if names is None: names = protein_ids
+                if names is None:
+                    names = protein_ids
+                elif not np.array_equal(names, protein_ids):
+                    raise ValueError(f"RNA order differs across folds for {aspect}")
 
             if not predictions: continue
             
-            # 1. Average the ensemble predictions (done in NumPy to save GPU memory)
-            mean_predictions = np.sum(predictions, axis=0) / len(predictions)
+            mean_predictions = aggregate_folds(predictions, aspect)
             
             # ✨ 2. Apply parent propagation once globally (send the averaged probs to GPU and back)
             if self.parent_prop:

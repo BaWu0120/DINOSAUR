@@ -46,14 +46,14 @@ You can pass `--assets /path/to/archives` or change the output directory with `-
 | Aspect | Annotated RNAs | Fmax | Threshold | wFmax | Threshold |
 |---|---:|---:|---:|---:|---:|
 | BP | 395 | 0.600 | 0.21 | 0.489 | 0.19 |
-| CC | 222 | 0.851 | 0.50 | 0.799 | 0.50 |
+| CC | 222 | 0.852 | 0.54 | 0.799 | 0.54 |
 | MF | 97 | 0.732 | 0.48 | 0.623 | 0.48 |
 
 The program writes `work/benchmark/summary.tsv`, the fused scores before evaluator propagation in `*_fused.tsv`, and per-threshold metrics in `*_thresholds.tsv`. A nonzero exit status indicates a failure, including a discrepancy in any reference count or score rounded to three decimals.
 
 ## Computation
 
-1. Load the test IDs and fixed feature vectors in FASTA order. For each aspect, average the sigmoid probabilities from the five checkpoints using the exact vocabulary order in [data/terms](data/terms/README.md).
+1. Load the test IDs and fixed feature vectors in FASTA order. Use the same [GO term order](data/terms/README.md) across all five checkpoints. For each RNA–term pair, average the five sigmoid probabilities for BP and MF. For CC, discard one lowest and one highest probability and average the remaining three.
 2. Keep DNN scores above 0.001 and up to 500 terms per RNA. Fuse with the archived BLAST-kNN scores using DNN weights of 0.55 for BP and 0.50 for CC and MF. Apply the same score cutoff and top-500 limit after fusion.
 3. Use CAFA-evaluator 1.3.0 with max propagation after fusion, CAFA normalization and the fixed ncRNA training weights in `src/IA.txt`. Maximize unweighted and IA-weighted F independently over thresholds 0.01 through 0.99 in increments of 0.01. Expected values are used only for the final check.
 

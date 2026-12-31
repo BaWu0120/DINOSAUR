@@ -47,7 +47,7 @@ export DINOSAUR_WORK="$PWD/work/query-run"
 bash scripts/reproduce.sh query.fasta
 ```
 
-Use unique FASTA record IDs that are safe filenames. Choose a new work directory for each run to preserve earlier predictions. The wrapper builds aspect-specific databases from data/train/219.fasta and 219.tsv using --db-only. It extracts query features, averages available folds and runs BLAST-kNN. The final fixed-weight fusion file is **work/query-run/pred_all/InterLabelGO+.tsv**. Individual aspect directories contain intermediate outputs.
+Use unique FASTA record IDs that are safe filenames. Choose a new work directory for each run to preserve earlier predictions. The wrapper builds aspect-specific databases from data/train/219.fasta and 219.tsv using --db-only. It extracts query features, combines fold predictions and runs BLAST-kNN. BP and MF use the arithmetic mean. CC requires all five folds and averages the middle three probabilities for each RNA–term pair. The final fixed-weight fusion file is **work/query-run/pred_all/InterLabelGO+.tsv**. Individual aspect directories contain intermediate outputs.
 
 ## BLAST-kNN voting
 

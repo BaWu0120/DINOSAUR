@@ -41,7 +41,7 @@ CC fine-tuning loads the matching mixed fold. MF uses dropout 0.3, mean BCE, AMS
 
 ## Predict with newly trained heads
 
-Follow [prediction and evaluation](prediction.md) with `DINOSAUR_MODEL_DIR="$PWD/work/paper-training/models"`. The prediction script selects the BP mixed, CC fine-tuned and MF ncRNA checkpoints. It averages all available folds, so check that each final directory contains `model_0.pt` through `model_4.pt` and retain the term-order files.
+Follow [prediction and evaluation](prediction.md) with `DINOSAUR_MODEL_DIR="$PWD/work/paper-training/models"`. The prediction script selects the BP mixed, CC fine-tuned and MF ncRNA checkpoints. For the five-fold benchmark, check that each final directory contains `model_0.pt` through `model_4.pt` and retain the term-order files.
 
 ## Reproducibility
 

@@ -17,6 +17,7 @@ from cafaeval.evaluation import cafa_eval
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 from Network.model import SPPNet
+from ensemble import aggregate_folds
 from fuse_interlabelgo import CHAMPION_PARAMS, fuse_aspect_df
 
 CONFIG = {
@@ -25,7 +26,7 @@ CONFIG = {
     "MFO": ("rinalmo_embeddings", 3840, 118, "molecular_function"),
 }
 # Acceptance criteria only. They do not enter prediction or threshold selection.
-REFERENCE = {"BPO": (395, .600, .489), "CCO": (222, .851, .799), "MFO": (97, .732, .623)}
+REFERENCE = {"BPO": (395, .600, .489), "CCO": (222, .852, .799), "MFO": (97, .732, .623)}
 
 
 def check_files(assets):
@@ -65,9 +66,7 @@ def predict(a, ids, data, models):
         net.load_state_dict(state, strict=True)
         del state
         scores.append(torch.cat([net(b).sigmoid() for b in x.split(16 if a == "MFO" else 32)]).numpy())
-    mean = np.mean(scores, axis=0)
-    if not np.isfinite(mean).all():
-        raise ValueError(f"Non-finite predictions: {a}")
+    mean = aggregate_folds(scores, a)
     dnn = pd.DataFrame(mean, index=ids, columns=terms).stack().reset_index()
     dnn.columns = ["EntryID", "term", "dnn_score"]
     dnn = dnn[dnn.dnn_score > .001].sort_values(["EntryID", "dnn_score"], ascending=[True, False])
