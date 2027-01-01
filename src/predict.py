@@ -1,4 +1,4 @@
-# File: predict.py - final revision: optimized IO and global parent propagation
+"""Write DNN and alignment inputs for the separate cross-aspect fusion step."""
 
 import os, argparse, sys
 sys.path.append(os.path.dirname(os.path.abspath(__file__))) 
@@ -13,7 +13,6 @@ import scipy.sparse as ssp
 import pandas as pd
 import multiprocessing as mp
 from tqdm import tqdm
-import math, json
 import shutil
 import subprocess
 from typing import Dict, Set, List
@@ -158,7 +157,7 @@ class InterLabelGO_pipeline:
                  top_terms:int=500, aspects:list=['BPO', 'CCO', 'MFO'], cache_dir:str=None,
                  repr_layers:list=[-3, -2, -1], embed_batch_size:int=64, embed_model_path:str=None, 
                  config_path:str=None, model_dir:str=settings.settings_dict['MODEL_CHECKPOINT_DIR'],
-                 no_align:bool=False, combine:bool=True, combine_method:str='seqid', parent_prop:bool=False) -> None:
+                 no_align:bool=False, parent_prop:bool=False) -> None:
         self.working_dir = os.path.abspath(working_dir)
         os.makedirs(self.working_dir, exist_ok=True)
         self.fasta_file = os.path.abspath(fasta_file)
@@ -177,12 +176,8 @@ class InterLabelGO_pipeline:
 
         self.model_dir = os.path.abspath(model_dir)
         self.result_file_dnn = os.path.join(self.working_dir, 'InterLabelGO.tsv')
-        self.result_file_align = os.path.join(self.working_dir, 'AlignmentKNN_RNA.tsv')
-        self.result_file_combined = os.path.join(self.working_dir, 'InterLabelGO+.tsv')
 
         self.no_align = no_align
-        self.combine = combine
-        self.combine_method = combine_method
         self.parent_prop = parent_prop
         
         # Core count used to speed up the DataLoader
@@ -358,69 +353,6 @@ class InterLabelGO_pipeline:
             
             df.to_csv(result_file, index=False, sep='\t', mode='a', header=False)
 
-    def combine_results(self):
-        if not self.combine or self.no_align:
-            print("Fusion disabled or alignment not run.")
-            return
-
-        print("Combining DNN and Alignment-KNN results...")
-
-        if not os.path.exists(self.result_file_dnn) or os.stat(self.result_file_dnn).st_size <= 100:
-             print("Warning: DNN result file is empty; cannot combine.")
-             return
-
-        dnn_df = pd.read_csv(self.result_file_dnn, sep='\t')
-        dnn_df = dnn_df[['EntryID', 'aspect', 'term', 'score']].rename(columns={'score': 'dnn_score'})
-        
-        align_df = pd.read_csv(self.result_file_align, sep='\t')
-        align_df = align_df[['EntryID', 'Aspect', 'Term', 'Score']].rename(columns={
-            'Aspect': 'aspect', 'Term': 'term', 'Score': 'align_score'
-        })
-        
-        seqid_df = pd.read_csv(os.path.join(self.working_dir, 'rna_seqid.tsv'), sep='\t')
-        seqid_df = seqid_df.rename(columns={'Aspect': 'aspect', 'MaxSeqID': 'seqid_val'})
-
-        combined_df = pd.merge(dnn_df, align_df, on=['EntryID', 'aspect', 'term'], how='outer').fillna(0)
-        combined_df = pd.merge(combined_df, seqid_df, on=['EntryID', 'aspect'], how='left').fillna(0)
-
-        # The fifth weight controls the decay rate and can stay at 5.0
-        weights_BPO = {'fixed': (0.94, 0.06), 'seqid': (0.94, 0.06, 0.0, 1.0, 5.0)}
-        weights_MFO = {'fixed': (0.95, 0.05), 'seqid': (0.95, 0.05, 0.0, 1.0, 5.0)}
-        weights_CCO = {'fixed': (0.94, 0.06), 'seqid': (0.94, 0.06, 0.0, 1.0, 5.0)}
-        InterLabel_weight_dict = {'BPO': weights_BPO, 'MFO': weights_MFO, 'CCO': weights_CCO}
-        
-        def combine_score(row):
-            aspect = row['aspect']
-            dnn_score = row['dnn_score']
-            align_score = row['align_score']
-            seqid_val = row['seqid_val']
-            
-            weights = InterLabel_weight_dict[aspect][self.combine_method]
-
-            if self.combine_method == 'fixed':
-                return dnn_score * weights[0] + align_score * weights[1]
-            elif self.combine_method == 'seqid':
-                w_max = weights[3]
-                w_min = weights[2]
-                k = weights[4]
-                w = w_max + (w_min - w_max) * math.exp(-k * seqid_val)
-                # ✨ Core fix: the previously correct logic is retained
-                return dnn_score * (1 - w) + align_score * w
-            else:
-                return dnn_score
-
-        combined_df['final_score'] = combined_df.apply(combine_score, axis=1)
-
-        final_df = combined_df[['EntryID', 'aspect', 'term', 'final_score']]
-        final_df = final_df[final_df['final_score'] > 0.001]
-        final_df = final_df.sort_values(by=['EntryID', 'final_score'], ascending=[True, False])
-        final_df = final_df.groupby(['EntryID', 'aspect']).head(self.top_terms)
-        final_df.rename(columns={'final_score': 'score'}, inplace=True)
-        final_df['go_term_name'] = final_df['term'].apply(lambda x: oboTools.goID2name(x))
-        final_df.to_csv(self.result_file_combined, sep='\t', index=False)
-        print(f"Combined results saved to {self.result_file_combined}")
-
-
     def main(self, feature_dir=None):
         # Use pre-extracted SPP features directly; skip on-the-fly encoder extraction.
         # (the feature dimension depends on the encoder: 13,440 / 16,128 / 26,880 for
@@ -441,7 +373,6 @@ class InterLabelGO_pipeline:
                 aspects=self.aspects,
             )
             knn_pipeline.run_pipeline()
-            self.combine_results()
         else:
             print("--- Alignment-KNN skipped ---")
 
@@ -459,7 +390,6 @@ if __name__ == '__main__':
     parser.add_argument('--feature_dir', type=str, default=None,
                         help='directory of precomputed per-sequence SPP .npy features')
     parser.add_argument('--no_align', action='store_true')
-    parser.add_argument('--combine_method', type=str, choices=['fixed', 'seqid'], default='seqid')
     parser.add_argument('--parent_prop', action='store_true')
     
     args = parser.parse_args()
@@ -475,7 +405,6 @@ if __name__ == '__main__':
         model_dir=os.path.abspath(args.model_dir),
         cache_dir=args.cache_dir,
         no_align=args.no_align,
-        combine_method=args.combine_method,
         parent_prop=args.parent_prop
     )
     pipeline.main(feature_dir=args.feature_dir)
